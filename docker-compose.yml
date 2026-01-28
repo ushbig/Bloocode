@@ -13,8 +13,18 @@ services:
         networks:
             - techni-network
         depends_on:
-            - db
-            - redis
+            db:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        command: >
+          sh -c "php-fpm -D &&
+          php artisan migrate --force &&
+          php artisan db:seed --force &&
+          php artisan config:clear &&
+          php artisan cache:clear &&
+          tail -f /dev/null" &&
+          php artisan queue:work --sleep=3 --tries=3 --timeout=90
 
     web:
         image: nginx:alpine
@@ -35,15 +45,20 @@ services:
         container_name: techni-db
         restart: unless-stopped
         environment:
-            POSTGRES_DB: ${DB_DATABASE:-techni}
-            POSTGRES_USER: ${DB_USERNAME:-techni}
-            POSTGRES_PASSWORD: ${DB_PASSWORD:-techni}
+            POSTGRES_DB: ${DB_DATABASE}
+            POSTGRES_USER: ${DB_USERNAME}
+            POSTGRES_PASSWORD: ${DB_PASSWORD}
         ports:
             - "5440:5432"
         volumes:
             - techni-db-data:/var/lib/postgresql/data
         networks:
             - techni-network
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
 
     redis:
         image: redis:alpine
@@ -55,6 +70,11 @@ services:
             - techni-redis-data:/data
         networks:
             - techni-network
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
 
 networks:
     techni-network:
