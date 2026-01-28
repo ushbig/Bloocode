@@ -1,0 +1,358 @@
+openapi: 3.0.0
+info:
+  title: Techni API
+  version: 1.0.0
+  description: Digital Product Marketplace API
+servers:
+  - url: http://localhost:8888/api
+    description: Development server
+
+security:
+  - sanctumAuth: []
+
+components:
+  securitySchemes:
+    sanctumAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: token
+
+paths:
+  /v1/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+                - password_confirmation
+                - role
+              properties:
+                name:
+                  type: string
+                  example: John Doe
+                email:
+                  type: string
+                  format: email
+                  example: john@example.com
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                password_confirmation:
+                  type: string
+                  format: password
+                role:
+                  type: string
+                  enum: [creator, customer]
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                  token:
+                    type: string
+        '422':
+          description: Validation error
+
+  /v1/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login user
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                  token:
+                    type: string
+        '422':
+          description: Invalid credentials
+
+  /v1/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout user
+      operationId: logout
+      responses:
+        '200':
+          description: Logged out successfully
+
+  /v1/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get current user
+      operationId: me
+      responses:
+        '200':
+          description: Current user data
+
+  /v1/products:
+    get:
+      tags:
+        - Products
+      summary: Get all products
+      operationId: getProducts
+      security: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: min_price
+          in: query
+          schema:
+            type: number
+        - name: max_price
+          in: query
+          schema:
+            type: number
+        - name: sort_by
+          in: query
+          schema:
+            type: string
+            default: created_at
+        - name: sort_order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: List of products
+    post:
+      tags:
+        - Products
+      summary: Create a new product
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - title
+                - description
+                - price
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                price:
+                  type: number
+                status:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Product created successfully
+        '422':
+          description: Validation error
+
+  /v1/products/{id}:
+    get:
+      tags:
+        - Products
+      summary: Get a product by ID
+      operationId: getProduct
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Product details
+        '404':
+          description: Product not found
+    put:
+      tags:
+        - Products
+      summary: Update a product
+      operationId: updateProduct
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                price:
+                  type: number
+                status:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Product updated successfully
+        '403':
+          description: Unauthorized
+        '404':
+          description: Product not found
+    delete:
+      tags:
+        - Products
+      summary: Delete a product
+      operationId: deleteProduct
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Product deleted successfully
+        '403':
+          description: Unauthorized
+        '404':
+          description: Product not found
+
+  /v1/my-products:
+    get:
+      tags:
+        - Products
+      summary: Get creator's products
+      operationId: getMyProducts
+      responses:
+        '200':
+          description: Creator's products list
+
+  /v1/products/{id}/checkout:
+    post:
+      tags:
+        - Purchases
+      summary: Purchase a product
+      operationId: checkout
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product_id:
+                  type: integer
+      responses:
+        '201':
+          description: Purchase completed
+        '200':
+          description: Product already purchased
+        '404':
+          description: Product not found
+
+  /v1/library:
+    get:
+      tags:
+        - Purchases
+      summary: Get user's purchase library
+      operationId: getLibrary
+      responses:
+        '200':
+          description: User's purchases
+
+  /v1/products/{id}/download:
+    get:
+      tags:
+        - Purchases
+      summary: Get download URL for purchased product
+      operationId: download
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Download URL generated
+        '403':
+          description: Product not purchased
+
+  /download/{product}/{file}:
+    get:
+      tags:
+        - Purchases
+      summary: Download product file via signed URL
+      operationId: serveFile
+      parameters:
+        - name: product
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: File download
+        '403':
+          description: Invalid or expired download link
